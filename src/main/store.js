@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { isDateKey, toDateKey } = require('../shared/calendar.js');
+const { isDateKey, toDateKey, MAX_DAILY_WAGE } = require('../shared/calendar.js');
 
 const DATA_VERSION = 1;
 
@@ -11,10 +11,12 @@ const DEFAULT_SETTINGS = Object.freeze({
   transparency: 16,
   alwaysOnTop: true,
   launchAtLogin: false,
+  dailyWage: 0,
 });
 
 const SETTING_LIMITS = Object.freeze({
   transparency: Object.freeze({ min: 5, max: 35 }),
+  dailyWage: Object.freeze({ min: 0, max: MAX_DAILY_WAGE }),
 });
 
 function createError(code, message) {
@@ -40,10 +42,18 @@ function normalizeSettings(input) {
   }
   transparency = Math.min(SETTING_LIMITS.transparency.max, Math.max(SETTING_LIMITS.transparency.min, transparency));
 
+  let dailyWage = source.dailyWage;
+  if (typeof dailyWage === 'number' && Number.isFinite(dailyWage)) {
+    dailyWage = Math.round(Math.min(SETTING_LIMITS.dailyWage.max, Math.max(SETTING_LIMITS.dailyWage.min, dailyWage)) * 100) / 100;
+  } else {
+    dailyWage = DEFAULT_SETTINGS.dailyWage;
+  }
+
   return {
     transparency,
     alwaysOnTop: typeof source.alwaysOnTop === 'boolean' ? source.alwaysOnTop : DEFAULT_SETTINGS.alwaysOnTop,
     launchAtLogin: typeof source.launchAtLogin === 'boolean' ? source.launchAtLogin : DEFAULT_SETTINGS.launchAtLogin,
+    dailyWage,
   };
 }
 
@@ -202,6 +212,14 @@ class AttendanceStore {
         throw createError('INVALID_SETTINGS', '开机启动设置必须是布尔值');
       }
       next.launchAtLogin = patch.launchAtLogin;
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'dailyWage')) {
+      const value = patch.dailyWage;
+      const { min, max } = SETTING_LIMITS.dailyWage;
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+        throw createError('INVALID_SETTINGS', `日薪必须在 ${min} 到 ${max} 元之间`);
+      }
+      next.dailyWage = Math.round(value * 100) / 100;
     }
 
     this.data.settings = next;

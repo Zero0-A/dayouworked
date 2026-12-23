@@ -1,7 +1,7 @@
 'use strict';
 
 const WIDGET_WIDTH = 376;
-const WIDGET_HEIGHT = 672;
+const WIDGET_HEIGHT = 720;
 const DEFAULT_MARGIN = 18;
 
 /** Keeps the widget comfortably inside the current display, with sensible minimums. */

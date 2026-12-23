@@ -29,6 +29,13 @@
             <path d="M9 4h6l-.7 4.6 2.7 2.9v1.5h-4.3V20l-.7 1-.7-1v-7H7v-1.5l2.7-2.9L9 4Z"/>
           </svg>
         </button>
+        <button class="icon-btn" id="historyBtn" type="button" aria-label="历史月份出勤" aria-haspopup="dialog" aria-expanded="false" title="历史月份">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/>
+            <path d="M19.5 4.5v3.8h-3.8"/>
+            <path d="M12 8v4.4l2.9 1.8"/>
+          </svg>
+        </button>
         <button class="icon-btn" id="settingsBtn" type="button" aria-label="打开设置" aria-haspopup="dialog" aria-expanded="false" title="设置">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true">
             <path d="M4 7h7M15 7h5M4 12h2M10 12h10M4 17h10M18 17h2"/>
@@ -77,13 +84,30 @@
         </article>
         <article class="stat-card" id="monthCard">
           <div class="stat-head">
-            <span class="stat-label">本月出勤</span>
+            <span class="stat-label" id="monthCardLabel">本月出勤</span>
             <span class="stat-bar" aria-hidden="true"><span id="monthBar"></span></span>
           </div>
           <p class="stat-value"><strong id="monthCount">0</strong><span class="stat-unit">天</span></p>
           <p class="stat-foot" id="monthRange">12.01 – 12.31</p>
         </article>
       </section>
+
+      <button class="income-card" id="incomeCard" type="button" data-state="unset" title="点击设置日薪" aria-label="本月已赚，点击设置日薪">
+        <span class="income-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="8.2"/>
+            <path d="M8.9 8.7h6.2M8.9 11.6h6.2M12 8.7v7.2M9.6 14.4c.6.9 1.4 1.4 2.5 1.4 1.1 0 2-.5 2.6-1.3"/>
+          </svg>
+        </span>
+        <span class="income-copy">
+          <span class="income-label" id="incomeLabel">本月已赚</span>
+          <span class="income-detail" id="incomeDetail">点击填写日薪，算出当月收入</span>
+        </span>
+        <span class="income-side">
+          <strong class="income-amount" id="incomeAmount">¥ --</strong>
+          <span class="income-edit"><span id="incomeEditText">设置日薪</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span>
+        </span>
+      </button>
 
       <section class="calendar-panel" aria-labelledby="monthLabel">
         <header class="calendar-head">
@@ -145,6 +169,20 @@
           </div>
         </div>
 
+        <div class="setting-block wage-block" id="wageBlock">
+          <div class="wage-head">
+            <label class="setting-title" for="dailyWageInput">日薪</label>
+            <p class="wage-desc">按出勤天数估算收入，可随时修改</p>
+          </div>
+          <div class="wage-editor">
+            <span class="wage-currency" aria-hidden="true">¥</span>
+            <input class="wage-input" id="dailyWageInput" type="number" inputmode="decimal" min="0" max="999999.99" step="0.01" placeholder="例如 200" autocomplete="off" aria-describedby="wageHint">
+            <span class="wage-unit">元 / 天</span>
+            <button class="wage-save" id="saveWage" type="button">保存</button>
+          </div>
+          <p class="wage-hint" id="wageHint" aria-live="polite">还未设置日薪，填写后按出勤天数估算收入</p>
+        </div>
+
         <div class="setting-block">
           <div class="slider-head">
             <label class="setting-title" for="transparencyRange">通透度</label>
@@ -167,10 +205,43 @@
         </div>
 
         <footer class="settings-foot">
-          <span id="versionText">出勤日历 v1.0.0</span>
+          <span id="versionText">出勤日历 v1.1.0</span>
           <button class="quit-btn" id="quitApp" type="button">退出应用</button>
         </footer>
       </div>
+    </section>
+  </div>
+
+  <div class="settings-layer history-layer" id="historyLayer" hidden>
+    <div class="settings-backdrop" id="historyBackdrop"></div>
+    <section class="settings-sheet history-sheet" id="historySheet" role="dialog" aria-modal="true" aria-labelledby="historyTitle" tabindex="-1">
+      <header class="settings-head">
+        <div>
+          <p class="settings-kicker">月度账单</p>
+          <h2 id="historyTitle">历史月份出勤</h2>
+        </div>
+        <button class="icon-btn sheet-close" id="historyClose" type="button" aria-label="关闭历史月份" title="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </header>
+
+      <div class="history-overview">
+        <div class="history-overview-item">
+          <span class="history-overview-label">历史共出勤</span>
+          <strong class="history-overview-value" id="historyTotalDays">0 天</strong>
+        </div>
+        <div class="history-overview-item">
+          <span class="history-overview-label">历史已赚（估算）</span>
+          <strong class="history-overview-value history-total-income" id="historyTotalIncome">—</strong>
+        </div>
+      </div>
+
+      <div class="history-list" id="historyList"></div>
+
+      <footer class="history-foot">
+        <span id="historyNote">点击月份查看日历 · 收入按当前日薪估算</span>
+        <button class="history-wage-link" id="historyWageBtn" type="button">设置日薪</button>
+      </footer>
     </section>
   </div>
 

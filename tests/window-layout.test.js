@@ -40,7 +40,7 @@ test('secondary displays with negative coordinates are respected', () => {
 test('size shrinks for small work areas but never exceeds the widget size', () => {
   assert.deepEqual(sizeForWorkArea(WORK_AREA), { width: WIDGET_WIDTH, height: WIDGET_HEIGHT });
   const small = sizeForWorkArea({ x: 0, y: 0, width: 1366, height: 728 });
-  assert.deepEqual(small, { width: WIDGET_WIDTH, height: 672 });
+  assert.deepEqual(small, { width: WIDGET_WIDTH, height: 712 });
   const tiny = sizeForWorkArea({ x: 0, y: 0, width: 1024, height: 600 });
   assert.equal(tiny.width, WIDGET_WIDTH);
   assert.equal(tiny.height, 584);

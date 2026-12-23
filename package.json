@@ -1,6 +1,6 @@
 {
   "name": "dayouworked",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "一款安静地待在桌面右上角的半透明出勤日历，点一下就能记录今天的上班打卡。",
   "main": "src/main/main.js",
   "private": true,

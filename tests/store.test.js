@@ -71,11 +71,11 @@ test('settings updates are validated, saved, and survive reload', (t) => {
   const file = makeTempFile(t);
   const store = new AttendanceStore(file);
 
-  const state = store.updateSettings({ transparency: 24, alwaysOnTop: false, launchAtLogin: true });
-  assert.deepEqual(state.settings, { transparency: 24, alwaysOnTop: false, launchAtLogin: true });
+  const state = store.updateSettings({ transparency: 24, alwaysOnTop: false, launchAtLogin: true, dailyWage: 320 });
+  assert.deepEqual(state.settings, { transparency: 24, alwaysOnTop: false, launchAtLogin: true, dailyWage: 320 });
 
   const reloaded = new AttendanceStore(file);
-  assert.deepEqual(reloaded.getState().settings, { transparency: 24, alwaysOnTop: false, launchAtLogin: true });
+  assert.deepEqual(reloaded.getState().settings, { transparency: 24, alwaysOnTop: false, launchAtLogin: true, dailyWage: 320 });
 
   assert.throws(() => store.updateSettings({ transparency: 36 }), (error) => error.code === 'INVALID_SETTINGS');
   assert.throws(() => store.updateSettings({ transparency: 1 }), (error) => error.code === 'INVALID_SETTINGS');
@@ -83,7 +83,27 @@ test('settings updates are validated, saved, and survive reload', (t) => {
   assert.throws(() => store.updateSettings({ alwaysOnTop: 'yes' }), (error) => error.code === 'INVALID_SETTINGS');
   assert.throws(() => store.updateSettings({ surprise: true }), (error) => error.code === 'INVALID_SETTINGS');
   assert.throws(() => store.updateSettings(null), (error) => error.code === 'INVALID_SETTINGS');
-  assert.deepEqual(store.getState().settings, { transparency: 24, alwaysOnTop: false, launchAtLogin: true });
+  assert.deepEqual(store.getState().settings, { transparency: 24, alwaysOnTop: false, launchAtLogin: true, dailyWage: 320 });
+});
+
+test('daily wage is validated, rounded to cents, cleared, and persisted', (t) => {
+  const file = makeTempFile(t);
+  const store = new AttendanceStore(file);
+
+  assert.equal(store.updateSettings({ dailyWage: 123.456 }).settings.dailyWage, 123.46);
+  assert.equal(new AttendanceStore(file).getState().settings.dailyWage, 123.46);
+  assert.equal(store.updateSettings({ dailyWage: 999999.99 }).settings.dailyWage, 999999.99);
+
+  for (const dailyWage of [-1, 1000000, 999999.995, NaN, Infinity, '200', null, true]) {
+    assert.throws(
+      () => store.updateSettings({ dailyWage }),
+      (error) => error.code === 'INVALID_SETTINGS',
+      `dailyWage=${String(dailyWage)} should be rejected`,
+    );
+  }
+  assert.equal(store.getState().settings.dailyWage, 999999.99);
+  assert.equal(store.updateSettings({ dailyWage: 0 }).settings.dailyWage, 0);
+  assert.equal(new AttendanceStore(file).getState().settings.dailyWage, 0);
 });
 
 test('window position is rounded, saved, and rejects non-finite values', (t) => {
@@ -102,13 +122,13 @@ test('loading sanitizes bad entries, duplicates, and out-of-range settings', (t)
   fs.writeFileSync(file, JSON.stringify({
     version: 99,
     checkedDates: ['2026-12-20', 'bad', '2026-02-30', '2026-12-20', 42, '2026-12-01'],
-    settings: { transparency: 1000, alwaysOnTop: 'nope', launchAtLogin: true, unknown: true },
+    settings: { transparency: 1000, alwaysOnTop: 'nope', launchAtLogin: true, dailyWage: 'lots', unknown: true },
     window: { x: 12, y: 'bad' },
   }));
   const store = new AttendanceStore(file);
   assert.deepEqual(store.getState(), {
     checkedDates: ['2026-12-01', '2026-12-20'],
-    settings: { transparency: 35, alwaysOnTop: true, launchAtLogin: true },
+    settings: { transparency: 35, alwaysOnTop: true, launchAtLogin: true, dailyWage: 0 },
   });
   assert.deepEqual(store.getWindowPosition(), { x: null, y: null });
 });

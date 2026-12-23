@@ -12,6 +12,7 @@
   const els = {
     widget: byId('widget'),
     pinBtn: byId('pinBtn'),
+    historyBtn: byId('historyBtn'),
     settingsBtn: byId('settingsBtn'),
     hideBtn: byId('hideBtn'),
     todayDate: byId('todayDate'),
@@ -27,9 +28,15 @@
     weekDots: byId('weekDots'),
     weekRange: byId('weekRange'),
     monthCard: byId('monthCard'),
+    monthCardLabel: byId('monthCardLabel'),
     monthCount: byId('monthCount'),
     monthBar: byId('monthBar'),
     monthRange: byId('monthRange'),
+    incomeCard: byId('incomeCard'),
+    incomeLabel: byId('incomeLabel'),
+    incomeDetail: byId('incomeDetail'),
+    incomeAmount: byId('incomeAmount'),
+    incomeEditText: byId('incomeEditText'),
     calendarGrid: byId('calendarGrid'),
     monthLabel: byId('monthLabel'),
     prevMonth: byId('prevMonth'),
@@ -48,6 +55,19 @@
     openData: byId('openData'),
     versionText: byId('versionText'),
     quitApp: byId('quitApp'),
+    wageBlock: byId('wageBlock'),
+    dailyWageInput: byId('dailyWageInput'),
+    saveWage: byId('saveWage'),
+    wageHint: byId('wageHint'),
+    historyLayer: byId('historyLayer'),
+    historyBackdrop: byId('historyBackdrop'),
+    historySheet: byId('historySheet'),
+    historyClose: byId('historyClose'),
+    historyList: byId('historyList'),
+    historyTotalDays: byId('historyTotalDays'),
+    historyTotalIncome: byId('historyTotalIncome'),
+    historyNote: byId('historyNote'),
+    historyWageBtn: byId('historyWageBtn'),
     toast: byId('toast'),
   };
 
@@ -57,7 +77,7 @@
   }
 
   let state = null;
-  let capabilities = { autoLaunch: false, version: '1.0.0', dataDirectory: '' };
+  let capabilities = { autoLaunch: false, version: '1.1.0', dataDirectory: '' };
   let todayKey = C.toDateKey(new Date());
   let viewYear = new Date().getFullYear();
   let viewMonth = new Date().getMonth();
@@ -68,6 +88,13 @@
   let settingsHideTimer = null;
   let lastFocusedBeforeSettings = null;
 
+  let historyOpen = false;
+  let historyHideTimer = null;
+  let lastFocusedBeforeHistory = null;
+
+  let wageDraftDirty = false;
+  let wageSaving = false;
+  let wageHint = null;
   let previewTransparency = null;
   let transparencyRequestSeq = 0;
   let toastTimer = null;
@@ -119,6 +146,51 @@
       els.toast.classList.remove('is-visible');
       toastTimer = null;
     }, tone === 'error' ? 3200 : 2000);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Money helpers                                                       */
+  /* ------------------------------------------------------------------ */
+
+  function formatMoney(value) {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return '—';
+    const hasCents = Math.abs(amount - Math.round(amount)) > 0.004;
+    const formatter = new Intl.NumberFormat('zh-CN', {
+      minimumFractionDigits: hasCents ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+    return `¥${formatter.format(amount)}`;
+  }
+
+  function setMoneyText(element, text) {
+    element.textContent = text;
+    element.classList.toggle('is-compact', text.length > 9);
+    element.classList.toggle('is-tiny', text.length > 12);
+  }
+
+  function configuredWage() {
+    const wage = state ? Number(state.settings.dailyWage) : 0;
+    return Number.isFinite(wage) && wage > 0 ? wage : 0;
+  }
+
+  function applyWageHint() {
+    if (!els.wageHint) return;
+    const wage = configuredWage();
+    let text;
+    let tone = '';
+    if (wageHint) {
+      text = wageHint.text;
+      tone = wageHint.tone || '';
+    } else if (wageDraftDirty) {
+      text = '修改后按回车或点击「保存」';
+    } else if (wage > 0) {
+      text = `当前日薪 ${formatMoney(wage)} / 天，修改后需要保存`;
+    } else {
+      text = '还未设置日薪，填写后按出勤天数估算收入';
+    }
+    els.wageHint.textContent = text;
+    els.wageHint.dataset.tone = tone;
   }
 
   /* ------------------------------------------------------------------ */
@@ -181,21 +253,26 @@
 
   function renderStats(stats) {
     const checked = new Set(state.checkedDates);
+    const viewedMonth = C.getMonthSummary(checked, viewYear, viewMonth);
+    const currentMonth = C.fromDateKey(stats.monthStartKey);
+    const viewingCurrentMonth = viewedMonth.year === currentMonth.getFullYear()
+      && viewedMonth.monthIndex === currentMonth.getMonth();
 
     els.weekCount.textContent = String(stats.weekCount);
-    els.monthCount.textContent = String(stats.monthCount);
-
     const weekRange = C.formatWeekRange(stats.weekKeys);
     els.weekRange.textContent = weekRange;
     els.weekCard.setAttribute('aria-label', `本周出勤 ${stats.weekCount} 天，${weekRange}`);
 
-    const monthStart = C.fromDateKey(stats.monthStartKey);
-    const monthNumber = monthStart.getMonth() + 1;
-    const monthRange = `${monthNumber}.01 – ${monthNumber}.${C.pad2(stats.daysInMonth)}`;
+    els.monthCount.textContent = String(viewedMonth.count);
+    els.monthCardLabel.textContent = viewingCurrentMonth ? '本月出勤' : `${viewedMonth.monthIndex + 1}月出勤`;
+    const monthNumber = viewedMonth.monthIndex + 1;
+    const monthRange = `${monthNumber}.01 – ${monthNumber}.${C.pad2(viewedMonth.daysInMonth)}`;
     els.monthRange.textContent = monthRange;
-    els.monthCard.setAttribute('aria-label', `本月出勤 ${stats.monthCount} 天，共 ${stats.daysInMonth} 天`);
-    const percent = Math.round((stats.monthCount / stats.daysInMonth) * 1000) / 10;
+    const monthPrefix = viewingCurrentMonth ? '本月' : `${viewedMonth.year}年${monthNumber}月`;
+    els.monthCard.setAttribute('aria-label', `${monthPrefix}出勤 ${viewedMonth.count} 天，共 ${viewedMonth.daysInMonth} 天`);
+    const percent = Math.round((viewedMonth.count / viewedMonth.daysInMonth) * 1000) / 10;
     els.monthBar.style.width = `${Math.min(100, percent)}%`;
+    renderIncome(viewedMonth, viewingCurrentMonth);
 
     const dots = document.createDocumentFragment();
     for (const key of stats.weekKeys) {
@@ -206,6 +283,32 @@
       dots.appendChild(dot);
     }
     els.weekDots.replaceChildren(dots);
+  }
+
+  function renderIncome(summary, isCurrentMonth) {
+    const wage = configuredWage();
+    const monthPrefix = isCurrentMonth ? '本月' : `${summary.monthIndex + 1}月`;
+    const label = `${monthPrefix}已赚`;
+    els.incomeLabel.textContent = label;
+    els.incomeCard.dataset.state = wage > 0 ? 'ready' : 'unset';
+
+    if (wage > 0) {
+      const amountText = formatMoney(C.calculateEarnings(summary.count, wage));
+      setMoneyText(els.incomeAmount, amountText);
+      els.incomeDetail.textContent = `${summary.count} 天 × 日薪 ${formatMoney(wage)}`;
+      els.incomeEditText.textContent = '修改';
+      els.incomeCard.title = '点击修改日薪';
+      els.incomeCard.setAttribute(
+        'aria-label',
+        `${label} ${amountText}，${summary.count} 天，日薪 ${formatMoney(wage)} 元；点击修改日薪`,
+      );
+    } else {
+      setMoneyText(els.incomeAmount, '¥ --');
+      els.incomeDetail.textContent = '设置日薪后显示收入';
+      els.incomeEditText.textContent = '设置日薪';
+      els.incomeCard.title = '点击设置日薪';
+      els.incomeCard.setAttribute('aria-label', `${label}尚未计算，点击设置日薪`);
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -377,6 +480,126 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* History months                                                      */
+  /* ------------------------------------------------------------------ */
+
+  function renderHistory() {
+    if (!state) return;
+    const months = C.getMonthHistory(state.checkedDates, new Date(), 12);
+    const wage = configuredWage();
+    const hasWage = wage > 0;
+    const totalDays = months.reduce((sum, month) => sum + month.count, 0);
+    const totalIncomeText = hasWage ? formatMoney(C.calculateEarnings(totalDays, wage)) : '—';
+
+    els.historyTotalDays.textContent = `${totalDays} 天`;
+    setMoneyText(els.historyTotalIncome, totalIncomeText);
+    els.historyTotalIncome.dataset.state = hasWage ? 'ready' : 'unset';
+    els.historyList.classList.toggle('has-wage', hasWage);
+
+    const fragment = document.createDocumentFragment();
+    for (const month of months) {
+      const title = C.formatMonthTitle(month.year, month.monthIndex);
+      const incomeText = hasWage ? formatMoney(C.calculateEarnings(month.count, wage)) : null;
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'history-row';
+      row.dataset.month = month.monthKey;
+      row.dataset.empty = month.count === 0 ? 'true' : 'false';
+
+      const titleNode = document.createElement('span');
+      titleNode.className = 'history-month';
+      titleNode.textContent = title;
+
+      const daysNode = document.createElement('span');
+      daysNode.className = 'history-days';
+      const daysStrong = document.createElement('strong');
+      daysStrong.textContent = String(month.count);
+      daysNode.append(daysStrong, document.createTextNode(' 天'));
+      row.append(titleNode, daysNode);
+
+      if (incomeText !== null) {
+        const incomeNode = document.createElement('span');
+        incomeNode.className = 'history-income';
+        setMoneyText(incomeNode, incomeText);
+        row.append(incomeNode);
+      }
+
+      const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      chevron.setAttribute('viewBox', '0 0 24 24');
+      chevron.setAttribute('fill', 'none');
+      chevron.setAttribute('stroke', 'currentColor');
+      chevron.setAttribute('stroke-width', '2');
+      chevron.setAttribute('stroke-linecap', 'round');
+      chevron.setAttribute('stroke-linejoin', 'round');
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.classList.add('history-chevron');
+      const chevronPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      chevronPath.setAttribute('d', 'm9.5 6 6 6-6 6');
+      chevron.append(chevronPath);
+      row.append(chevron);
+
+      row.setAttribute(
+        'aria-label',
+        `${title}，出勤 ${month.count} 天${incomeText ? `，按当前日薪估算收入 ${incomeText}` : ''}，点击查看该月日历`,
+      );
+      fragment.append(row);
+    }
+    els.historyList.replaceChildren(fragment);
+    els.historyNote.textContent = hasWage
+      ? '点击月份查看日历 · 收入按当前日薪估算'
+      : '点击月份查看日历 · 设置日薪后显示每月收入';
+    els.historyWageBtn.textContent = hasWage ? '修改日薪' : '设置日薪';
+  }
+
+  function openHistory() {
+    if (!state || historyOpen) return;
+    historyOpen = true;
+    lastFocusedBeforeHistory = document.activeElement && typeof document.activeElement.focus === 'function'
+      ? document.activeElement
+      : els.historyBtn;
+    if (historyHideTimer) {
+      clearTimeout(historyHideTimer);
+      historyHideTimer = null;
+    }
+    hideToast();
+    renderHistory();
+    els.historyLayer.hidden = false;
+    els.historyBtn.setAttribute('aria-expanded', 'true');
+    void els.historyLayer.offsetWidth;
+    els.historyLayer.classList.add('is-open');
+    els.historyClose.focus({ preventScroll: true });
+  }
+
+  function closeHistory(options = {}) {
+    if (!historyOpen) return;
+    historyOpen = false;
+    els.historyLayer.classList.remove('is-open');
+    els.historyBtn.setAttribute('aria-expanded', 'false');
+    if (historyHideTimer) clearTimeout(historyHideTimer);
+    historyHideTimer = setTimeout(() => {
+      historyHideTimer = null;
+      if (!historyOpen) els.historyLayer.hidden = true;
+    }, 190);
+
+    const target = options.restoreFocus === false ? null : lastFocusedBeforeHistory;
+    lastFocusedBeforeHistory = null;
+    if (target && typeof target.focus === 'function' && document.contains(target) && !target.hidden) {
+      target.focus({ preventScroll: true });
+    }
+  }
+
+  function jumpToHistoryMonth(monthKey) {
+    if (!state || typeof monthKey !== 'string' || !/^\d{4}-\d{2}$/.test(monthKey)) return;
+    const monthIndex = Number(monthKey.slice(5, 7)) - 1;
+    if (monthIndex < 0 || monthIndex > 11) return;
+    viewYear = Number(monthKey.slice(0, 4));
+    viewMonth = monthIndex;
+    gridTabKey = null;
+    closeHistory();
+    renderAll(new Date());
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Settings                                                            */
   /* ------------------------------------------------------------------ */
 
@@ -411,7 +634,13 @@
 
     els.transparencyRange.value = String(transparency);
     updateTransparencyUI(transparency);
-    els.versionText.textContent = `出勤日历 v${capabilities.version || '1.0.0'}`;
+    els.versionText.textContent = `出勤日历 v${capabilities.version || '1.1.0'}`;
+
+    const wage = configuredWage();
+    if (!wageDraftDirty) els.dailyWageInput.value = wage > 0 ? String(wage) : '';
+    els.dailyWageInput.disabled = wageSaving;
+    els.saveWage.disabled = wageSaving;
+    applyWageHint();
   }
 
   function renderAll(now = new Date(), options = {}) {
@@ -424,6 +653,7 @@
     renderCalendar(stats, options.popKey || null);
     renderSettingsUI();
     applyVisualSettings();
+    if (historyOpen) renderHistory();
   }
 
   async function updateSettingsPatch(patch, errorMessage) {
@@ -473,13 +703,67 @@
     }
   }
 
-  function getFocusableInSheet() {
-    return Array.from(els.settingsSheet.querySelectorAll('button:not([disabled]), input:not([disabled])'))
+  async function saveWage() {
+    if (!state || wageSaving) return;
+    const raw = els.dailyWageInput.value.trim();
+    let value = 0;
+
+    if (raw !== '') {
+      if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) {
+        wageDraftDirty = true;
+        wageHint = { text: '请输入有效金额（最多两位小数）', tone: 'error' };
+        applyWageHint();
+        els.dailyWageInput.focus({ preventScroll: true });
+        return;
+      }
+      value = Number(raw);
+      if (!Number.isFinite(value) || value > C.MAX_DAILY_WAGE) {
+        wageDraftDirty = true;
+        wageHint = { text: `日薪需在 0 到 ${formatMoney(C.MAX_DAILY_WAGE)} 之间`, tone: 'error' };
+        applyWageHint();
+        els.dailyWageInput.focus({ preventScroll: true });
+        return;
+      }
+      value = Math.round(value * 100) / 100;
+    }
+
+    if (!wageDraftDirty && state.settings.dailyWage === value) {
+      wageHint = null;
+      applyWageHint();
+      return;
+    }
+
+    wageSaving = true;
+    wageHint = null;
+    renderSettingsUI();
+    try {
+      const next = await api.updateSettings({ dailyWage: value });
+      if (!adoptState(next)) throw new Error('返回的数据格式不正确');
+      wageSaving = false;
+      wageDraftDirty = false;
+      wageHint = value > 0
+        ? { text: `已保存 · 日薪 ${formatMoney(value)} / 天，将按出勤天数估算收入`, tone: 'ok' }
+        : { text: '已清除日薪，收入金额将不再显示', tone: 'ok' };
+      renderAll(new Date());
+      showToast(value > 0 ? `日薪已保存：${formatMoney(value)} / 天` : '已清除日薪');
+    } catch (error) {
+      console.error('[dayouworked] wage update failed:', error);
+      wageSaving = false;
+      wageDraftDirty = true;
+      wageHint = { text: '日薪没有保存成功，请再试一次', tone: 'error' };
+      renderSettingsUI();
+      showToast(friendlyError(error, '日薪没有保存成功，请再试一次'), 'error');
+    }
+  }
+
+  function getFocusableInSheet(sheet = els.settingsSheet) {
+    return Array.from(sheet.querySelectorAll('button:not([disabled]), input:not([disabled])'))
       .filter((node) => node.offsetParent !== null);
   }
 
-  function openSettings() {
+  function openSettings(options = {}) {
     if (!state || settingsOpen) return;
+    if (historyOpen) closeHistory({ restoreFocus: false });
     settingsOpen = true;
     lastFocusedBeforeSettings = document.activeElement && typeof document.activeElement.focus === 'function'
       ? document.activeElement
@@ -488,18 +772,25 @@
       clearTimeout(settingsHideTimer);
       settingsHideTimer = null;
     }
+    wageDraftDirty = false;
+    wageSaving = false;
+    wageHint = null;
     renderSettingsUI();
     hideToast();
     els.settingsLayer.hidden = false;
     els.settingsBtn.setAttribute('aria-expanded', 'true');
     void els.settingsLayer.offsetWidth;
     els.settingsLayer.classList.add('is-open');
-    els.settingsClose.focus({ preventScroll: true });
+    const focusTarget = options.focusWage ? els.dailyWageInput : els.settingsClose;
+    focusTarget.focus({ preventScroll: true });
   }
 
   function closeSettings(options = {}) {
     if (!settingsOpen) return;
     settingsOpen = false;
+    wageDraftDirty = false;
+    wageSaving = false;
+    wageHint = null;
     els.settingsLayer.classList.remove('is-open');
     els.settingsBtn.setAttribute('aria-expanded', 'false');
     if (settingsHideTimer) clearTimeout(settingsHideTimer);
@@ -522,6 +813,12 @@
   function bindEvents() {
     els.todayBtn.addEventListener('click', () => {
       if (state) handleToggleDate(todayKey);
+    });
+
+    els.incomeCard.addEventListener('click', () => openSettings({ focusWage: true }));
+    els.historyBtn.addEventListener('click', () => {
+      if (historyOpen) closeHistory();
+      else openHistory();
     });
 
     els.prevMonth.addEventListener('click', () => goToRelativeMonth(-1));
@@ -566,6 +863,7 @@
 
     els.hideBtn.addEventListener('click', async () => {
       if (settingsOpen) closeSettings({ restoreFocus: false });
+      if (historyOpen) closeHistory({ restoreFocus: false });
       try {
         await api.hideWindow();
       } catch (error) {
@@ -575,6 +873,29 @@
 
     els.settingsClose.addEventListener('click', () => closeSettings());
     els.settingsBackdrop.addEventListener('click', () => closeSettings());
+    els.historyClose.addEventListener('click', () => closeHistory());
+    els.historyBackdrop.addEventListener('click', () => closeHistory());
+    els.historyList.addEventListener('click', (event) => {
+      const row = event.target instanceof Element ? event.target.closest('.history-row') : null;
+      if (row) jumpToHistoryMonth(row.dataset.month);
+    });
+    els.historyWageBtn.addEventListener('click', () => {
+      closeHistory({ restoreFocus: false });
+      openSettings({ focusWage: true });
+    });
+
+    els.saveWage.addEventListener('click', saveWage);
+    els.dailyWageInput.addEventListener('input', () => {
+      if (!state) return;
+      wageDraftDirty = true;
+      wageHint = null;
+      applyWageHint();
+    });
+    els.dailyWageInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      saveWage();
+    });
 
     els.settingTop.addEventListener('click', async () => {
       if (!state) return;
@@ -625,28 +946,30 @@
     });
 
     document.addEventListener('keydown', (event) => {
-      if (!settingsOpen) return;
+      if (!settingsOpen && !historyOpen) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        closeSettings();
+        if (settingsOpen) closeSettings();
+        else closeHistory();
         return;
       }
       if (event.key !== 'Tab') return;
-      const items = getFocusableInSheet();
+      const sheet = settingsOpen ? els.settingsSheet : els.historySheet;
+      const items = getFocusableInSheet(sheet);
       if (items.length === 0) {
         event.preventDefault();
-        els.settingsSheet.focus();
+        sheet.focus();
         return;
       }
       const first = items[0];
       const last = items[items.length - 1];
       const active = document.activeElement;
       if (event.shiftKey) {
-        if (active === first || !els.settingsSheet.contains(active)) {
+        if (active === first || !sheet.contains(active)) {
           event.preventDefault();
           last.focus();
         }
-      } else if (active === last || !els.settingsSheet.contains(active)) {
+      } else if (active === last || !sheet.contains(active)) {
         event.preventDefault();
         first.focus();
       }

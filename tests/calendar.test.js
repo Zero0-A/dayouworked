@@ -123,6 +123,82 @@ test('stats split a week that crosses a month and year boundary correctly', () =
   assert.equal(stats.monthCount, 3);
 });
 
+test('getMonthSummary counts one arbitrary calendar month and normalizes its key', () => {
+  const checked = ['2026-11-30', '2026-12-01', '2026-12-15', '2026-12-31', '2027-01-01', 'bad'];
+  const december = C.getMonthSummary(checked, 2026, 11);
+  assert.equal(december.year, 2026);
+  assert.equal(december.monthIndex, 11);
+  assert.equal(december.monthKey, '2026-12');
+  assert.equal(december.monthStartKey, '2026-12-01');
+  assert.equal(december.monthEndKey, '2026-12-31');
+  assert.equal(december.daysInMonth, 31);
+  assert.equal(december.count, 3);
+  assert.equal(C.getMonthSummary(checked, 2026, 12).monthKey, '2027-01');
+  assert.equal(C.getMonthSummary(checked, 2026, 12).count, 1);
+  assert.equal(C.getMonthSummary(checked, 2024, 1).count, 0, 'leap February has all 29 days in range');
+});
+
+test('month history lists twelve complete months newest first plus older recorded months', () => {
+  const now = localDate(2026, 12, 20);
+  const checked = [
+    '2023-05-04', // older than the rolling window
+    '2024-01-05', '2024-01-06', // older than the rolling window
+    '2025-11-03', '2025-12-01', '2026-01-31', '2026-11-30',
+    '2026-12-01', '2026-12-20', // current month — not part of history
+    '2027-01-01', // future — ignored
+    '2026-12-32', // invalid — ignored
+  ];
+  const months = C.getMonthHistory(checked, now);
+  assert.equal(months.length, 15, '12 rolling months + 3 older recorded months');
+  assert.equal(months[0].monthKey, '2026-11');
+  assert.equal(months[0].count, 1);
+  assert.equal(months[1].monthKey, '2026-10');
+  assert.equal(months[1].count, 0);
+  assert.equal(months[2].monthKey, '2026-09');
+  assert.equal(months.find((month) => month.monthKey === '2026-01').count, 1);
+  assert.equal(months.find((month) => month.monthKey === '2025-12').count, 1);
+  assert.equal(months.find((month) => month.monthKey === '2025-11').count, 1);
+  assert.equal(months.at(-1).monthKey, '2023-05');
+  assert.equal(months.at(-1).count, 1);
+  assert.equal(months.find((month) => month.monthKey === '2024-01').count, 2);
+  assert.equal(months.some((month) => month.monthKey === '2026-12'), false);
+  assert.equal(months.some((month) => month.monthKey === '2027-01'), false);
+  for (let i = 1; i < months.length; i += 1) {
+    assert.ok(months[i - 1].monthKey > months[i].monthKey, 'history is sorted newest first');
+  }
+});
+
+test('month history respects monthsBack and handles empty input', () => {
+  assert.deepEqual(C.getMonthHistory([], localDate(2026, 1, 10), 0), []);
+  const empty = C.getMonthHistory([], localDate(2026, 1, 10), 2);
+  assert.deepEqual(empty.map((month) => month.monthKey), ['2025-12', '2025-11']);
+  assert.deepEqual(empty.map((month) => month.count), [0, 0]);
+
+  const sparse = C.getMonthHistory(['2024-02-29', '2025-12-31', '2026-01-10'], localDate(2026, 1, 10), 0);
+  assert.deepEqual(sparse.map((month) => month.monthKey), ['2025-12', '2024-02']);
+  assert.equal(sparse[0].count, 1);
+  assert.equal(sparse[1].count, 1);
+  assert.ok(C.getMonthHistory(['2026-01-05'], localDate(2026, 1, 10), 0).length === 0, 'current-month days are excluded');
+  assert.throws(() => C.getMonthHistory([], new Date('invalid')), /Invalid Date/);
+  assert.throws(() => C.getMonthHistory([], localDate(2026, 1, 10), -1), /Invalid history length/);
+  assert.throws(() => C.getMonthHistory([], localDate(2026, 1, 10), 1.5), /Invalid history length/);
+});
+
+test('calculateEarnings rounds to cents and ignores empty or invalid inputs', () => {
+  assert.equal(C.calculateEarnings(22, 250), 5500);
+  assert.equal(C.calculateEarnings(3, 123.45), 370.35);
+  assert.equal(C.calculateEarnings(1, 0.1), 0.1);
+  assert.equal(C.calculateEarnings(3, 0.1), 0.3, 'avoids binary floating point drift');
+  assert.equal(C.calculateEarnings(1, 999999.99), 999999.99);
+  assert.equal(C.calculateEarnings(0, 300), 0);
+  assert.equal(C.calculateEarnings(-2, 300), 0);
+  assert.equal(C.calculateEarnings(2, 0), 0);
+  assert.equal(C.calculateEarnings(2, -100), 0);
+  assert.equal(C.calculateEarnings(2, NaN), 0);
+  assert.equal(C.calculateEarnings('2', 300), 0);
+  assert.equal(C.MAX_DAILY_WAGE, 999999.99);
+});
+
 test('formatting helpers and greeting boundaries', () => {
   assert.equal(C.formatMonthTitle(2026, 11), '2026年12月');
   assert.equal(C.formatDayTitle('2026-01-05'), '1月5日');

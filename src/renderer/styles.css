@@ -523,6 +523,127 @@ svg {
 }
 
 /* ------------------------------------------------------------------ */
+/* Income                                                             */
+/* ------------------------------------------------------------------ */
+
+.income-card {
+  flex: none;
+  width: 100%;
+  margin: 0;
+  padding: 8px 11px 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 17px;
+  background: linear-gradient(112deg, rgba(255, 247, 235, 0.88) 0%, rgba(255, 224, 198, 0.74) 100%);
+  box-shadow: 0 3px 10px rgba(143, 76, 35, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: filter 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.income-card:hover {
+  filter: brightness(1.02);
+  box-shadow: 0 5px 13px rgba(143, 76, 35, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.income-card:active {
+  transform: translateY(1px);
+}
+
+.income-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: #fffaf3;
+  background: linear-gradient(145deg, #ff9b6d 0%, #ee6a45 52%, #e25431 100%);
+  box-shadow: 0 4px 10px rgba(219, 82, 45, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.income-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.income-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.income-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  line-height: 1.3;
+  color: #995035;
+  white-space: nowrap;
+}
+
+.income-detail {
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.income-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.income-amount {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #b74829;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.income-card[data-state="unset"] .income-amount {
+  color: var(--ink-3);
+  font-weight: 650;
+}
+
+.income-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: #a45a3e;
+  white-space: nowrap;
+}
+
+.income-edit svg {
+  width: 9px;
+  height: 9px;
+}
+
+.income-amount.is-compact {
+  font-size: 17px;
+}
+
+.income-amount.is-tiny {
+  font-size: 14px;
+}
+
+/* ------------------------------------------------------------------ */
 /* Calendar                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -981,6 +1102,141 @@ svg {
   background: rgba(255, 255, 255, 0.64);
 }
 
+.wage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wage-head .setting-title {
+  flex: none;
+}
+
+.wage-desc {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--ink-3);
+  text-align: right;
+}
+
+.wage-editor {
+  height: 38px;
+  margin-top: 7px;
+  padding: 0 3px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(126, 94, 67, 0.16);
+  border-radius: 12px;
+  background: rgba(255, 251, 246, 0.9);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wage-editor:focus-within {
+  border-color: rgba(207, 77, 43, 0.45);
+  box-shadow: 0 0 0 3px rgba(238, 106, 69, 0.13);
+}
+
+.wage-currency {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+
+.wage-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 2px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.wage-input::-webkit-outer-spin-button,
+.wage-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.wage-input:focus-visible {
+  outline: none;
+}
+
+.wage-input::placeholder {
+  color: rgba(143, 129, 118, 0.66);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.wage-input:disabled {
+  opacity: 0.6;
+}
+
+.wage-unit {
+  flex: none;
+  font-size: 10px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.wage-save {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #f58b61, #e95835);
+  color: #fffaf3;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 8px rgba(219, 82, 45, 0.22);
+  transition: filter 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+}
+
+.wage-save:hover {
+  filter: brightness(1.05);
+}
+
+.wage-save:active {
+  transform: translateY(1px);
+}
+
+.wage-save:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.wage-hint {
+  min-height: 14px;
+  margin: 6px 0 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+.wage-hint[data-tone="error"] {
+  color: #b23d25;
+  font-weight: 600;
+}
+
+.wage-hint[data-tone="ok"] {
+  color: var(--sage);
+  font-weight: 600;
+}
+
 .slider-head {
   display: flex;
   align-items: center;
@@ -1124,6 +1380,222 @@ svg {
 }
 
 /* ------------------------------------------------------------------ */
+/* Month history                                                      */
+/* ------------------------------------------------------------------ */
+
+.history-layer {
+  z-index: 68;
+}
+
+.history-sheet {
+  padding-top: 14px;
+  padding-bottom: 10px;
+}
+
+.history-sheet .settings-head {
+  margin-bottom: 8px;
+}
+
+.history-overview {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.history-overview-item {
+  min-width: 0;
+  padding: 9px 12px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(255, 243, 229, 0.9), rgba(255, 225, 201, 0.66));
+  box-shadow: 0 2px 7px rgba(143, 76, 35, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.history-overview-label {
+  display: block;
+  margin-bottom: 2px;
+  overflow: hidden;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-overview-value {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-total-income {
+  color: #b74829;
+}
+
+.history-total-income[data-state="unset"] {
+  color: var(--ink-3);
+  font-weight: 650;
+}
+
+.history-overview-value.is-compact {
+  font-size: 16px;
+}
+
+.history-overview-value.is-tiny {
+  font-size: 13px;
+}
+
+.history-list {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(224, 205, 187, 0.48);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.64);
+}
+
+.history-row {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 5px 9px 5px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 12px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  transition: background-color 0.15s ease;
+}
+
+.history-list.has-wage .history-row {
+  grid-template-columns: minmax(0, 1fr) auto auto 12px;
+}
+
+.history-row + .history-row {
+  border-top: 1px solid rgba(126, 94, 67, 0.09);
+}
+
+.history-row:hover,
+.history-row:focus-visible {
+  border-radius: 10px;
+  background: rgba(238, 106, 69, 0.08);
+}
+
+.history-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.history-month {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-days {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-days strong {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.history-row[data-empty="true"] .history-days strong {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.history-income {
+  min-width: 64px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: #b74829;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-income.is-compact {
+  font-size: 11px;
+}
+
+.history-row[data-empty="true"] .history-income {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.history-chevron {
+  width: 12px;
+  height: 12px;
+  color: var(--ink-3);
+}
+
+.history-foot {
+  flex: none;
+  margin-top: 7px;
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+#historyNote {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-wage-link {
+  flex: none;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.history-wage-link:hover {
+  background: rgba(238, 106, 69, 0.1);
+}
+
+/* ------------------------------------------------------------------ */
 /* Toast                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -1208,6 +1680,57 @@ svg {
 
   .stat-value strong {
     font-size: 24px;
+  }
+
+  .income-card {
+    padding: 6px 9px 6px 8px;
+    gap: 8px;
+    border-radius: 15px;
+  }
+
+  .income-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+  }
+
+  .income-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .income-label {
+    font-size: 9.5px;
+  }
+
+  .income-detail {
+    display: none;
+  }
+
+  .income-amount {
+    font-size: 18px;
+  }
+
+  .income-amount.is-compact {
+    font-size: 15px;
+  }
+
+  .income-amount.is-tiny {
+    font-size: 12px;
+  }
+
+  .history-row {
+    min-height: 36px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+
+  .history-overview-item {
+    padding: 7px 10px 8px;
+  }
+
+  .history-overview-value {
+    font-size: 18px;
   }
 
   .calendar-panel {

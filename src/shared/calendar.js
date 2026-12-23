@@ -17,6 +17,7 @@
 
   const WEEKDAY_NAMES = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   const WEEKDAY_SHORT = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const MAX_DAILY_WAGE = 999999.99;
 
   function pad2(value) {
     return String(value).padStart(2, '0');
@@ -186,6 +187,64 @@
     };
   }
 
+  /**
+   * Attendance summary for one arbitrary calendar month. Used both for the
+   * month currently shown in the widget and for historical month lookups.
+   */
+  function getMonthSummary(checked, year, monthIndex) {
+    const normalized = new Date(year, monthIndex, 1);
+    if (Number.isNaN(normalized.getTime())) throw new RangeError('Invalid month');
+    const actualYear = normalized.getFullYear();
+    const actualMonth = normalized.getMonth();
+    const set = checked instanceof Set ? checked : new Set(checked || []);
+    const totalDays = daysInMonth(actualYear, actualMonth);
+    const monthStartKey = toDateKey(new Date(actualYear, actualMonth, 1));
+    const monthEndKey = toDateKey(new Date(actualYear, actualMonth, totalDays));
+    return {
+      year: actualYear,
+      monthIndex: actualMonth,
+      monthKey: monthStartKey.slice(0, 7),
+      monthStartKey,
+      monthEndKey,
+      daysInMonth: totalDays,
+      count: countCheckedInRange(set, monthStartKey, monthEndKey),
+    };
+  }
+
+  /**
+   * Historical months, newest first: the previous `monthsBack` complete months
+   * (including months with no attendance) plus any older months that actually
+   * contain checked days. The current, in-progress month is intentionally not
+   * included. Results are never capped, so older records can never be hidden.
+   */
+  function getMonthHistory(checked, now = new Date(), monthsBack = 12) {
+    const current = now instanceof Date ? now : new Date(now);
+    if (Number.isNaN(current.getTime())) throw new RangeError('Invalid Date');
+    if (!Number.isInteger(monthsBack) || monthsBack < 0) throw new RangeError('Invalid history length');
+    const set = checked instanceof Set ? checked : new Set(checked || []);
+    const currentMonth = getMonthSummary(set, current.getFullYear(), current.getMonth());
+    const months = new Map();
+    for (let offset = monthsBack; offset >= 1; offset -= 1) {
+      const cursor = shiftMonth(current.getFullYear(), current.getMonth(), -offset);
+      const summary = getMonthSummary(set, cursor.year, cursor.monthIndex);
+      months.set(summary.monthKey, summary);
+    }
+    for (const key of set) {
+      if (!isDateKey(key) || key >= currentMonth.monthStartKey) continue;
+      const monthKey = key.slice(0, 7);
+      if (months.has(monthKey)) continue;
+      months.set(monthKey, getMonthSummary(set, Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1));
+    }
+    return [...months.values()].sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+  }
+
+  /** Earnings for a day count, rounded to cents to avoid float drift. */
+  function calculateEarnings(count, dailyWage) {
+    if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) return 0;
+    if (typeof dailyWage !== 'number' || !Number.isFinite(dailyWage) || dailyWage <= 0) return 0;
+    return Math.round(count * dailyWage * 100) / 100;
+  }
+
   return {
     WEEKDAY_NAMES,
     WEEKDAY_SHORT,
@@ -206,5 +265,9 @@
     formatWeekRange,
     greetingForHour,
     getStats,
+    getMonthSummary,
+    getMonthHistory,
+    calculateEarnings,
+    MAX_DAILY_WAGE,
   };
 });
