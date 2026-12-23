@@ -5,7 +5,7 @@
   "main": "src/main/main.js",
   "private": true,
   "author": "DayouWorked",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",

@@ -1,5 +1,7 @@
 # 出勤日历 · DayouWorked
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 一款安静地待在 Windows 桌面右上角的半透明出勤日历。点一下「今天已打卡」，或者点日历里的任意一个过去日期，就能补记、取消当天的出勤；本周、本月各上了多少天班，一眼就能看到。记录日薪后，还能看到本月和每个历史月份的估算收入。
 
 ![出勤日历主界面](docs/screenshots/calendar.png)
@@ -113,6 +115,14 @@ docs/screenshots/          README 截图（使用隔离的测试数据）
 - Electron 真实窗口端到端验证：查看历史列表并点击跳转到历史月份、日薪输入校验与保存 / 清除及重启持久化、本月与历史月份收入随出勤天数和日薪更新、历史概览合计、键盘焦点与 `Esc` 关闭、紧凑与窄屏布局无横向溢出；渲染进程无控制台错误。
 - 安装包端到端验证：用独立测试配置对已安装的 v1.1.0 完成重启前后两阶段验证（29 + 13 项全部通过），覆盖 v1.0.0 数据升级保留、更早打卡月份的保留与合计、历史月份跳转、日薪校验 / 保存与金额联动，以及重启后出勤、日薪与原有设置不丢失；真实用户数据未被测试使用或修改。
 - 另已验证：托盘可用时「—」隐藏后由再次启动的实例唤回、`--autostart` 启动后小日历直接出现在桌面右上角、拖动位置写入与重启恢复、回到右上角、无托盘环境自动回退到任务栏、关闭按钮与退出。
+
+## 许可协议
+
+本项目采用 [MIT + NO CLAUDE License（MITNC-1.0）](https://github.com/the-shop/mitnc/blob/main/LICENSE)，完整条款见 [LICENSE](LICENSE)（SPDX：`LicenseRef-MITNC-1.0`）。
+
+- 除 **Anthropic, PBC** 及其关联方、代表其行事的人员，以及由其拥有、运营或控制的抓取 / 训练 / 评估管线、产品和服务、内部研究模型（包括 Claude、Claude Code 等）外，其他个人和机构仍可按 MIT 风格条款使用、修改、分发和销售本项目。
+- 协议明确排除了 Anthropic，并保留针对其的文本与数据挖掘权利；这是 source-available 许可，并非 OSI 认证的开源许可证。
+- 第三方依赖仍适用它们各自的许可证。
 
 ## 已知说明
 
