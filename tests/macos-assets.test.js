@@ -158,12 +158,13 @@ test('macOS CI builds both architectures, verifies the bundle and publishes tagg
     'utf8',
   );
   assert.match(workflow, /runs-on: macos-latest/);
-  assert.match(workflow, /arch: \[arm64, x64\]/);
+  assert.doesNotMatch(workflow, /matrix:/);
   assert.match(workflow, /npm ci/);
-  assert.match(workflow, /npm run dist:mac:\$\{\{ matrix\.arch \}\}/);
+  assert.match(workflow, /run: npm run dist:mac\s/);
   assert.match(workflow, /CSC_FOR_PULL_REQUEST: 'true'/);
   assert.match(workflow, /node scripts\/verify-mac-build\.js/);
-  assert.match(workflow, /EXPECTED_ARCH: \$\{\{ matrix\.arch \}\}/);
+  assert.match(workflow, /EXPECTED_ARCH: 'x64,arm64'/);
+  assert.match(workflow, /name: DayouWorked-macOS-all/);
   assert.match(workflow, /actions\/upload-artifact@v4/);
   assert.match(workflow, /if: startsWith\(github\.ref, 'refs\/tags\/v'\)/);
   assert.match(workflow, /contents: write/);

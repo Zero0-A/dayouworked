@@ -1,16 +1,24 @@
 'use strict';
 
 /*
- * CI check for a packaged macOS app. Run on a Mac after `npm run dist:mac:*`:
+ * CI check for packaged macOS apps. Run on a Mac after `npm run dist:mac*`:
  *   EXPECTED_ARCH=arm64 node scripts/verify-mac-build.js
+ *   EXPECTED_ARCH=x64,arm64 node scripts/verify-mac-build.js
+ * Without EXPECTED_ARCH, every packaged app is checked against the supported
+ * architectures and none is required to be present.
  */
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const EXPECTED_ARCH = (process.env.EXPECTED_ARCH || process.arch).toLowerCase();
-const LIPO_ARCH = { arm64: 'arm64', x64: 'x86_64' }[EXPECTED_ARCH];
+const LIPO_ARCH = { arm64: 'arm64', x64: 'x86_64' };
+const REQUESTED_ARCHES = process.env.EXPECTED_ARCH
+  ? process.env.EXPECTED_ARCH.split(',').map((arch) => arch.trim().toLowerCase()).filter(Boolean)
+  : [];
+for (const arch of REQUESTED_ARCHES) {
+  assert(Object.hasOwn(LIPO_ARCH, arch), `Unsupported EXPECTED_ARCH entry: ${arch} (use arm64 or x64).`);
+}
 
 function fail(message) {
   throw new Error(message);
@@ -48,7 +56,13 @@ function verifyApp(app) {
 
   assert(fs.existsSync(executable), `Missing app executable: ${executable}`);
   const actualArch = run('/usr/bin/lipo', ['-archs', executable]);
-  assert(actualArch.split(/\s+/).includes(LIPO_ARCH), `Expected ${LIPO_ARCH}, found: ${actualArch}`);
+  const actualTokens = actualArch.split(/\s+/);
+  const knownArches = Object.keys(LIPO_ARCH).filter((arch) => actualTokens.includes(LIPO_ARCH[arch]));
+  assert(knownArches.length === 1, `Expected a single supported architecture (arm64 or x64), found: ${actualArch}`);
+  const appArch = knownArches[0];
+  if (REQUESTED_ARCHES.length > 0) {
+    assert(REQUESTED_ARCHES.includes(appArch), `Unexpected ${appArch} app; expected ${REQUESTED_ARCHES.join(' / ')}.`);
+  }
 
   const bundleId = readPlist(plist, 'CFBundleIdentifier');
   assert(bundleId === 'com.dayouworked.attendance', `Unexpected bundle id: ${bundleId}`);
@@ -79,19 +93,23 @@ function verifyApp(app) {
   assert(details.status === 0, `Could not inspect code signature:\n${signingText}`);
   assert(/Signature=adhoc/.test(signingText), `Expected an ad-hoc signature:\n${signingText}`);
 
-  return { app, arch: actualArch, version, executable };
+  return { app, arch: appArch, version, executable };
 }
 
 function main() {
   assert(process.platform === 'darwin', 'macOS verification must run on a Mac.');
-  assert(LIPO_ARCH, `Unsupported EXPECTED_ARCH: ${EXPECTED_ARCH} (use arm64 or x64).`);
 
   const apps = findApps();
   assert(apps.length > 0, 'No packaged 出勤日历.app found under release/mac*/.');
 
+  const verifiedArches = new Set();
   for (const app of apps) {
     const result = verifyApp(app);
+    verifiedArches.add(result.arch);
     console.log(`Verified ${path.relative(process.cwd(), app)} (${result.arch}, v${result.version}, ad-hoc signed)`);
+  }
+  for (const arch of REQUESTED_ARCHES) {
+    assert(verifiedArches.has(arch), `No packaged ${arch} app was verified (found: ${[...verifiedArches].join(', ') || 'none'}).`);
   }
 }
 

@@ -20,12 +20,11 @@ permissions:
 
 jobs:
   build-macos:
-    name: macOS ${{ matrix.arch }}
+    # Build both architectures sequentially on one runner. Besides being faster
+    # than waiting for two separate hosted runners, this keeps the arm64 build
+    # from expiring in the queue when only an x64 runner is available.
+    name: macOS x64 + arm64
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [arm64, x64]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,20 +34,20 @@ jobs:
       - run: npm ci
       - name: Unit tests
         run: npm test
-      - name: Build DMG and ZIP (${{ matrix.arch }})
-        run: npm run dist:mac:${{ matrix.arch }}
+      - name: Build DMG and ZIP (x64 and arm64)
+        run: npm run dist:mac
         env:
           # This workflow has read-only permissions and uses no repository secrets.
           # Allow the public ad-hoc signing step on pull_request events too; without
           # this, electron-builder skips signing for PRs and the signature check fails.
           CSC_FOR_PULL_REQUEST: 'true'
-      - name: Verify app bundle and ad-hoc signature
+      - name: Verify both app bundles and ad-hoc signatures
         run: node scripts/verify-mac-build.js
         env:
-          EXPECTED_ARCH: ${{ matrix.arch }}
+          EXPECTED_ARCH: 'x64,arm64'
       - uses: actions/upload-artifact@v4
         with:
-          name: DayouWorked-macOS-${{ matrix.arch }}
+          name: DayouWorked-macOS-all
           path: |
             release/*.dmg
             release/*.zip
