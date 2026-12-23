@@ -37,6 +37,11 @@ jobs:
         run: npm test
       - name: Build DMG and ZIP (${{ matrix.arch }})
         run: npm run dist:mac:${{ matrix.arch }}
+        env:
+          # This workflow has read-only permissions and uses no repository secrets.
+          # Allow the public ad-hoc signing step on pull_request events too; without
+          # this, electron-builder skips signing for PRs and the signature check fails.
+          CSC_FOR_PULL_REQUEST: 'true'
       - name: Verify app bundle and ad-hoc signature
         run: node scripts/verify-mac-build.js
         env:

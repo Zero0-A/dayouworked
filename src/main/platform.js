@@ -37,9 +37,40 @@ function shouldQuitWhenAllWindowsClosed(platform = process.platform, hasUsableTr
   return platform !== 'darwin' && !hasUsableTray;
 }
 
+/**
+ * Menu-bar accessory apps have no visible application menu, so macOS does not
+ * route the usual text-editing shortcuts to the focused input. Resolve the
+ * standard Cmd shortcuts ourselves; main.js prevents the default and calls
+ * the matching webContents edit command.
+ */
+function macEditAction(input) {
+  if (
+    !input ||
+    input.type !== 'keyDown' ||
+    !input.meta ||
+    input.control ||
+    input.alt ||
+    input.isComposing ||
+    typeof input.key !== 'string'
+  ) {
+    return null;
+  }
+  const key = input.key.toLowerCase();
+  if (key === 'z') return input.shift ? 'redo' : 'undo';
+  if (input.shift) return null;
+  switch (key) {
+    case 'a': return 'selectAll';
+    case 'c': return 'copy';
+    case 'v': return 'paste';
+    case 'x': return 'cut';
+    default: return null;
+  }
+}
+
 module.exports = {
   trayAssetName,
   loginItemOptions,
   verifyTrayBounds,
   shouldQuitWhenAllWindowsClosed,
+  macEditAction,
 };

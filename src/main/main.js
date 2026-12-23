@@ -25,6 +25,7 @@ const {
   loginItemOptions,
   verifyTrayBounds,
   shouldQuitWhenAllWindowsClosed,
+  macEditAction,
 } = require('./platform.js');
 
 const APP_ID = 'com.dayouworked.attendance';
@@ -420,9 +421,18 @@ function createWindow() {
     },
   });
 
-  // On macOS leave the application menu alone (it also enables Cmd+C/V in the
-  // wage field). Windows/Linux do not show a native menu bar on this widget.
+  // On macOS in the regular-app fallback the application menu provides the
+  // usual shortcuts. A menu-bar accessory has no visible app menu, so handle
+  // the text-editing shortcuts explicitly below as well.
   if (!IS_MAC) mainWindow.setMenu(null);
+  if (IS_MAC) {
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      const action = macEditAction(input);
+      if (!action) return;
+      event.preventDefault();
+      mainWindow?.webContents[action]();
+    });
+  }
   if (settings.alwaysOnTop) mainWindow.setAlwaysOnTop(true);
   mainWindow.setVisibleOnAllWorkspaces(true, {
     visibleOnFullScreen: false,
