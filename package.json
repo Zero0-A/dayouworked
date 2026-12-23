@@ -1,6 +1,6 @@
 {
   "name": "dayouworked",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "一款安静地待在桌面右上角的半透明出勤日历，点一下就能记录今天的上班打卡。",
   "main": "src/main/main.js",
   "private": true,
@@ -12,7 +12,12 @@
     "test": "node --test tests/*.test.js",
     "icons": "python scripts/make_icons.py",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder --win nsis"
+    "pack:mac": "electron-builder --mac --dir",
+    "dist": "npm run dist:win",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:mac": "electron-builder --mac dmg zip --x64 --arm64",
+    "dist:mac:arm64": "electron-builder --mac dmg zip --arm64",
+    "dist:mac:x64": "electron-builder --mac dmg zip --x64"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -46,6 +51,20 @@
       ],
       "icon": "assets/icon.ico",
       "artifactName": "DayouWorked-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "assets/icon.icns",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "DayouWorked-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "title": "出勤日历 ${version}"
     },
     "nsis": {
       "oneClick": false,

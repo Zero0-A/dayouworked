@@ -48,6 +48,7 @@
     settingsClose: byId('settingsClose'),
     settingTop: byId('settingTop'),
     settingLaunch: byId('settingLaunch'),
+    launchSettingTitle: byId('launchSettingTitle'),
     launchDesc: byId('launchDesc'),
     transparencyRange: byId('transparencyRange'),
     transparencyValue: byId('transparencyValue'),
@@ -77,7 +78,7 @@
   }
 
   let state = null;
-  let capabilities = { autoLaunch: false, version: '1.1.0', dataDirectory: '' };
+  let capabilities = { autoLaunch: false, version: '1.2.0', dataDirectory: '', platform: '' };
   let todayKey = C.toDateKey(new Date());
   let viewYear = new Date().getFullYear();
   let viewMonth = new Date().getMonth();
@@ -621,6 +622,7 @@
     const transparency = previewTransparency ?? state.settings.transparency;
     const { alwaysOnTop, launchAtLogin } = state.settings;
     const launchSupported = Boolean(capabilities.autoLaunch);
+    const isMac = capabilities.platform === 'darwin';
 
     els.settingTop.setAttribute('aria-checked', String(alwaysOnTop));
     els.pinBtn.setAttribute('aria-pressed', String(alwaysOnTop));
@@ -628,13 +630,14 @@
 
     els.settingLaunch.setAttribute('aria-checked', String(launchSupported ? launchAtLogin : false));
     els.settingLaunch.disabled = !launchSupported;
+    els.launchSettingTitle.textContent = isMac ? '登录时自动启动' : '开机自动启动';
     els.launchDesc.textContent = launchSupported
-      ? '登录 Windows 后，自动出现在桌面右上角'
+      ? `登录 ${isMac ? 'macOS' : 'Windows'} 后，自动出现在桌面右上角`
       : '安装版可用，开发模式下暂不启用';
 
     els.transparencyRange.value = String(transparency);
     updateTransparencyUI(transparency);
-    els.versionText.textContent = `出勤日历 v${capabilities.version || '1.1.0'}`;
+    els.versionText.textContent = `出勤日历 v${capabilities.version || '1.2.0'}`;
 
     const wage = configuredWage();
     if (!wageDraftDirty) els.dailyWageInput.value = wage > 0 ? String(wage) : '';
@@ -908,7 +911,11 @@
       if (!state || !capabilities.autoLaunch) return;
       const target = !state.settings.launchAtLogin;
       const next = await updateSettingsPatch({ launchAtLogin: target }, '开机启动设置没有保存成功，请再试一次');
-      if (next) showToast(target ? '已开启开机自动启动' : '已关闭开机自动启动');
+      if (next) {
+        const isMac = capabilities.platform === 'darwin';
+        const name = isMac ? '登录时自动启动' : '开机自动启动';
+        showToast(target ? `已开启${name}` : `已关闭${name}`);
+      }
     });
 
     els.transparencyRange.addEventListener('input', () => {

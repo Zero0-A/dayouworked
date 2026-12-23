@@ -1,5 +1,7 @@
 """Generate the app icon, tray icon and installer icon from one vector-like drawing."""
 
+import struct
+from io import BytesIO
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -147,6 +149,79 @@ tray = icon.resize((256, 256), Image.Resampling.LANCZOS)
 tray.save(ASSETS / "tray.png", format="PNG")
 tray.save(ASSETS / "tray.ico", format="ICO", sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64)])
 
+# macOS .icns. Electron-builder copies this file into the app bundle and sets
+# CFBundleIconFile. Modern ICNS chunks can embed PNG data directly.
+icns_entries = [
+    ("icp4", 16),
+    ("icp5", 32),
+    ("icp6", 64),
+    ("ic07", 128),
+    ("ic08", 256),
+    ("ic09", 512),
+    ("ic10", 1024),
+    ("ic11", 32),
+    ("ic12", 64),
+    ("ic13", 256),
+    ("ic14", 512),
+]
+icns_chunks = []
+for icns_type, icns_size in icns_entries:
+    buffer = BytesIO()
+    icon.resize((icns_size, icns_size), Image.Resampling.LANCZOS).save(
+        buffer, format="PNG", optimize=True
+    )
+    payload = buffer.getvalue()
+    icns_chunks.append(
+        icns_type.encode("ascii") + struct.pack(">I", len(payload) + 8) + payload
+    )
+icns_body = b"".join(icns_chunks)
+(ASSETS / "icon.icns").write_bytes(
+    b"icns" + struct.pack(">I", len(icns_body) + 8) + icns_body
+)
+
+
+def render_template_icon(pixel_size):
+    """Render the black/alpha calendar-and-check glyph for a macOS menu bar.
+
+    Drawn at 1024 px from a 256-unit grid, then downsampled so the 16 pt and
+    32 px (@2x) assets stay crisp on Retina displays. Template images must
+    contain no colour: the system supplies the light or dark menu-bar tint.
+    """
+    source = 1024
+    unit = source / 256
+
+    def p(value):
+        return int(round(value * unit))
+
+    mask = Image.new("L", (source, source), 0)
+    draw = ImageDraw.Draw(mask)
+    draw.rounded_rectangle(
+        (p(24), p(42), p(232), p(232)),
+        radius=p(44),
+        outline=255,
+        width=p(24),
+    )
+    draw.line([(p(46), p(104)), (p(210), p(104))], fill=255, width=p(22))
+    for ring_x in (82, 174):
+        draw.rounded_rectangle(
+            (p(ring_x - 13), p(20), p(ring_x + 13), p(78)),
+            radius=p(13),
+            fill=255,
+        )
+    check = [(66, 160), (116, 210), (188, 126)]
+    draw.line([(p(x), p(y)) for x, y in check], fill=255, width=p(32), joint="curve")
+    for x, y in check:
+        draw.ellipse((p(x - 16), p(y - 16), p(x + 16), p(y + 16)), fill=255)
+
+    mask = mask.resize((pixel_size, pixel_size), Image.Resampling.LANCZOS)
+    black = Image.new("L", (pixel_size, pixel_size), 0)
+    return Image.merge("RGBA", (black, black, black, mask))
+
+
+# Electron picks up the @2x file automatically when loading the base name.
+render_template_icon(16).save(ASSETS / "trayTemplate.png", format="PNG", optimize=True)
+render_template_icon(32).save(ASSETS / "trayTemplate@2x.png", format="PNG", optimize=True)
+
 print("Generated:")
-for p in sorted(ASSETS.glob("icon.*")) + sorted(ASSETS.glob("tray.*")):
+for p in sorted(ASSETS.glob("icon.*")) + sorted(ASSETS.glob("tray*")):
     print(f"  {p.relative_to(ROOT)} ({p.stat().st_size:,} bytes)")
