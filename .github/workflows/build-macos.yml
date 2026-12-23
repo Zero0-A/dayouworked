@@ -1,0 +1,78 @@
+name: macOS Build
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'scripts/make_icons.py'
+      - 'scripts/verify-mac-build.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-macos.yml'
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    # Build both architectures sequentially on one runner. Besides being faster
+    # than waiting for two separate hosted runners, this keeps the arm64 build
+    # from expiring in the queue when only an x64 runner is available.
+    name: macOS x64 + arm64
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Build DMG and ZIP (x64 and arm64)
+        run: npm run dist:mac
+        env:
+          # This workflow has read-only permissions and uses no repository secrets.
+          # Allow the public ad-hoc signing step on pull_request events too; without
+          # this, electron-builder skips signing for PRs and the signature check fails.
+          CSC_FOR_PULL_REQUEST: 'true'
+      - name: Verify both app bundles and ad-hoc signatures
+        run: node scripts/verify-mac-build.js
+        env:
+          EXPECTED_ARCH: 'x64,arm64'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DayouWorked-macOS-all
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-macos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: DayouWorked-macOS-*
+          merge-multiple: true
+      - name: List release files
+        run: ls -lh dist
+      - name: Create/update GitHub Release and attach macOS builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "出勤日历 $tag" --generate-notes
+          fi
+          gh release upload "$tag" dist/* --repo "$GITHUB_REPOSITORY" --clobber

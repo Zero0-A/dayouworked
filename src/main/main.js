@@ -20,9 +20,17 @@ const {
   computeTopRightBounds,
   clampToWorkArea,
 } = require('./window-layout.js');
+const {
+  trayAssetName,
+  loginItemOptions,
+  verifyTrayBounds,
+  shouldQuitWhenAllWindowsClosed,
+  macEditAction,
+} = require('./platform.js');
 
 const APP_ID = 'com.dayouworked.attendance';
 const AUTOSTART_FLAG = '--autostart';
+const IS_MAC = process.platform === 'darwin';
 // Automated UI tests run next to a real desktop. In that mode the test window
 // must be visible to Chromium (for screenshots) without intercepting the
 // person's mouse or stealing keyboard focus. Never set in normal use.
@@ -71,11 +79,9 @@ function sendStateToRenderer(state = currentState()) {
 
 function applyLoginItemSetting(enabled) {
   if (!app.isPackaged) return;
-  app.setLoginItemSettings({
-    openAtLogin: enabled,
-    path: process.execPath,
-    args: [AUTOSTART_FLAG],
-  });
+  app.setLoginItemSettings(
+    loginItemOptions(process.platform, enabled, process.execPath, [AUTOSTART_FLAG]),
+  );
 }
 
 /**
@@ -158,13 +164,36 @@ function resetWindowToTopRight() {
 function showWidget() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
+  // If macOS hid the whole app (for example with Cmd+H), windows cannot be
+  // revealed until the application itself is visible again.
+  if (IS_MAC && app.isHidden()) app.show();
   if (E2E_SHIELD) {
     mainWindow.showInactive();
   } else {
     mainWindow.show();
     mainWindow.focus();
+    // The widget runs as a menu-bar accessory app, so activate it explicitly.
+    if (IS_MAC) app.focus({ steal: true });
   }
   rebuildTrayMenu();
+}
+
+function hideWidget() {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  if (IS_MAC || hasUsableTray()) {
+    mainWindow.hide();
+  } else {
+    // On Windows without a tray icon the taskbar button is the only way back.
+    mainWindow.minimize();
+  }
+  rebuildTrayMenu();
+  return true;
+}
+
+function isWidgetVisible() {
+  if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return false;
+  // On macOS mainWindow.isVisible() can stay true after the app is hidden.
+  return !(IS_MAC && app.isHidden());
 }
 
 function toggleWidgetFromTray() {
@@ -180,17 +209,13 @@ function toggleWidgetFromTray() {
 function rebuildTrayMenu() {
   if (!tray || tray.isDestroyed() || !store || trayState !== 'ready') return;
   const state = currentState();
-  const isVisible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible());
+  const isVisible = isWidgetVisible();
   const template = [
     {
       label: isVisible ? '隐藏小日历' : '显示小日历',
       click: () => {
-        if (mainWindow && mainWindow.isVisible()) {
-          mainWindow.hide();
-          rebuildTrayMenu();
-        } else {
-          showWidget();
-        }
+        if (isWidgetVisible()) hideWidget();
+        else showWidget();
       },
     },
     {
@@ -215,7 +240,7 @@ function rebuildTrayMenu() {
 
   if (app.isPackaged) {
     template.push({
-      label: '开机自动启动',
+      label: IS_MAC ? '登录时自动启动' : '开机自动启动',
       type: 'checkbox',
       checked: state.settings.launchAtLogin,
       click: (item) => {
@@ -241,26 +266,42 @@ function rebuildTrayMenu() {
   );
 
   tray.setContextMenu(Menu.buildFromTemplate(template));
-  tray.setToolTip(`出勤日历 · ${state.settings.alwaysOnTop ? '始终置顶' : '点击显示或隐藏'}`);
+  tray.setToolTip(
+    IS_MAC
+      ? `出勤日历${state.settings.alwaysOnTop ? ' · 始终置顶' : ''}`
+      : `出勤日历 · ${state.settings.alwaysOnTop ? '始终置顶' : '点击显示或隐藏'}`,
+  );
 }
 
 function createTray() {
-  // Reuse the multi-resolution ICO for the sharpest result at every DPI.
   try {
-    const trayIcon = nativeImage.createFromPath(assetPath('tray.ico'));
+    // Windows uses the multi-resolution ICO. macOS uses a monochrome template
+    // PNG (with its @2x partner) that adapts to light and dark menu bars.
+    const trayIcon = nativeImage.createFromPath(assetPath(trayAssetName(process.platform)));
+    if (IS_MAC) trayIcon.setTemplateImage(true);
     tray = new Tray(trayIcon);
     tray.setToolTip('出勤日历');
-    tray.on('click', toggleWidgetFromTray);
-    tray.on('right-click', () => {
-      // A context menu is set, so Windows opens it automatically. Rebuilding here
-      // keeps the "显示/隐藏" label accurate after the window state changed.
-      rebuildTrayMenu();
-    });
-    tray.on('double-click', () => showWidget());
+    if (IS_MAC) {
+      // On macOS a menu-bar item opens its context menu for both left and
+      // right clicks. Do not attach click handlers here or they fight the menu.
+    } else {
+      tray.on('click', toggleWidgetFromTray);
+      tray.on('right-click', () => {
+        // A context menu is set, so Windows opens it automatically. Rebuilding here
+        // keeps the "显示/隐藏" label accurate after the window state changed.
+        rebuildTrayMenu();
+      });
+      tray.on('double-click', () => showWidget());
+    }
   } catch (error) {
     console.error('[dayouworked] System tray is unavailable:', error);
     tray = null;
     markTrayUnavailable();
+    return;
+  }
+
+  if (!verifyTrayBounds(process.platform)) {
+    markTrayAvailable();
     return;
   }
 
@@ -294,6 +335,14 @@ function hasUsableTray() {
 
 function markTrayAvailable() {
   trayState = 'ready';
+  if (IS_MAC) {
+    // Menu-bar utility: no Dock icon or app menu while the tray is usable.
+    try {
+      app.setActivationPolicy('accessory');
+    } catch (error) {
+      console.error('[dayouworked] Could not hide the Dock icon:', error);
+    }
+  }
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setSkipTaskbar(true);
     mainWindow.setMinimizable(false);
@@ -319,6 +368,19 @@ function markTrayUnavailable() {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setSkipTaskbar(false);
     mainWindow.setMinimizable(true);
+  }
+  if (IS_MAC) {
+    // Fallback on a regular app with a Dock icon so the calendar can never be
+    // stranded when the menu-bar item is unavailable.
+    try {
+      app.setActivationPolicy('regular');
+      app.dock.setIcon(assetPath('icon.png'));
+      Promise.resolve(app.dock.show()).catch((error) => {
+        console.error('[dayouworked] Could not show the Dock icon:', error);
+      });
+    } catch (error) {
+      console.error('[dayouworked] Could not show the Dock icon:', error);
+    }
   }
 }
 
@@ -347,6 +409,8 @@ function createWindow() {
     skipTaskbar: false,
     alwaysOnTop: settings.alwaysOnTop,
     autoHideMenuBar: true,
+    // Inactive utility windows on macOS should react on the very first click.
+    acceptFirstMouse: true,
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
@@ -357,9 +421,23 @@ function createWindow() {
     },
   });
 
-  mainWindow.setMenu(null);
+  // On macOS in the regular-app fallback the application menu provides the
+  // usual shortcuts. A menu-bar accessory has no visible app menu, so handle
+  // the text-editing shortcuts explicitly below as well.
+  if (!IS_MAC) mainWindow.setMenu(null);
+  if (IS_MAC) {
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      const action = macEditAction(input);
+      if (!action) return;
+      event.preventDefault();
+      mainWindow?.webContents[action]();
+    });
+  }
   if (settings.alwaysOnTop) mainWindow.setAlwaysOnTop(true);
-  mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+  mainWindow.setVisibleOnAllWorkspaces(true, {
+    visibleOnFullScreen: false,
+    ...(IS_MAC ? { skipTransformProcessType: true } : {}),
+  });
   if (E2E_SHIELD) mainWindow.setIgnoreMouseEvents(true);
 
   mainWindow.once('ready-to-show', () => {
@@ -401,6 +479,7 @@ function registerIpcHandlers() {
       autoLaunch: app.isPackaged,
       version: app.getVersion(),
       dataDirectory: path.dirname(store.filePath),
+      platform: process.platform,
     },
   }));
 
@@ -423,15 +502,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('attendance:hide-window', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (hasUsableTray()) {
-        mainWindow.hide();
-      } else {
-        // Without a tray icon the taskbar button is the only way back.
-        mainWindow.minimize();
-      }
-    }
-    rebuildTrayMenu();
+    hideWidget();
     return true;
   });
 
@@ -442,13 +513,53 @@ function registerIpcHandlers() {
   });
 }
 
+function createMacApplicationMenu() {
+  if (!IS_MAC) return;
+  // A tiny native menu keeps standard shortcuts (copy/paste in the wage
+  // input, Cmd+W to hide, Cmd+Q to quit) working in the frameless window.
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: '出勤日历',
+      submenu: [
+        { role: 'about', label: '关于出勤日历' },
+        { type: 'separator' },
+        { role: 'hide', label: '隐藏出勤日历' },
+        { role: 'hideOthers', label: '隐藏其他' },
+        { role: 'unhide', label: '全部显示' },
+        { type: 'separator' },
+        { role: 'quit', label: '退出出勤日历' },
+      ],
+    },
+    {
+      label: '编辑',
+      submenu: [
+        { role: 'undo', label: '撤销' },
+        { role: 'redo', label: '重做' },
+        { type: 'separator' },
+        { role: 'cut', label: '剪切' },
+        { role: 'copy', label: '复制' },
+        { role: 'paste', label: '粘贴' },
+        { role: 'selectAll', label: '全选' },
+      ],
+    },
+    {
+      label: '窗口',
+      submenu: [
+        { role: 'close', label: '收起小日历' },
+        { role: 'front', label: '全部置于前台' },
+      ],
+    },
+  ]));
+}
+
 async function start() {
   store = new AttendanceStore(path.join(app.getPath('userData'), 'attendance.json'));
 
-  // Keep the Windows login item in sync with what the user chose in the app.
+  // Keep the system login item in sync with what the user chose in the app.
   applyLoginItemSetting(currentState().settings.launchAtLogin);
 
   registerIpcHandlers();
+  createMacApplicationMenu();
   createWindow();
   createTray();
 
@@ -457,12 +568,22 @@ async function start() {
   screen.on('display-added', ensureWindowReachable);
 }
 
+function showOrCreateWidget() {
+  if (!store) return;
+  if (mainWindow && !mainWindow.isDestroyed()) showWidget();
+  else createWindow();
+}
+
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    showWidget();
-  });
+  if (IS_MAC) {
+    // Set this before any window exists so the Dock icon never flashes during
+    // launch. If the status item cannot be created we fall back to 'regular'.
+    app.setActivationPolicy('accessory');
+  }
+
+  app.on('second-instance', showOrCreateWidget);
 
   app.whenReady().then(start).catch((error) => {
     console.error('[dayouworked] Failed to start:', error);
@@ -473,7 +594,7 @@ if (!gotSingleInstanceLock) {
   // The tray keeps the app alive when the widget is hidden. If the tray could
   // not be created, closing the window exits cleanly instead.
   app.on('window-all-closed', () => {
-    if (!hasUsableTray()) app.quit();
+    if (shouldQuitWhenAllWindowsClosed(process.platform, hasUsableTray())) app.quit();
   });
 
   app.on('before-quit', () => {
@@ -481,7 +602,12 @@ if (!gotSingleInstanceLock) {
     flushPendingWindowPosition();
   });
 
-  app.on('activate', () => {
-    if (mainWindow) showWidget();
-  });
+  app.on('activate', showOrCreateWidget);
+
+  if (IS_MAC) {
+    // Hiding the application does not hide its individual windows. Refresh the
+    // menu label whenever the whole app is hidden or revealed.
+    app.on('hide', rebuildTrayMenu);
+    app.on('show', rebuildTrayMenu);
+  }
 }
